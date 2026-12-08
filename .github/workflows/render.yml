@@ -1,0 +1,35 @@
+name: Render approved episode
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'episodes/**'
+      - 'production/**'
+      - '.github/workflows/render.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng libsndfile1
+      - run: pip install -r requirements.txt
+      - run: python -m py_compile production/render.py
+      - run: |
+          if test -f episodes/approved.json; then
+            python production/render.py episodes/approved.json
+          else
+            echo "No approved episode; running synthetic smoke test"
+            python production/smoke.py
+            python production/render.py episodes/smoke.json
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video
+          path: output/
+          retention-days: 7
